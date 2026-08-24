@@ -6,6 +6,10 @@ An interactive, single-file explainer for how WENO reconstruction, the banded Ja
 
 Everything runs client-side in the browser: no build step, no backend, no dependencies beyond two CDN stylesheets (KaTeX for the math, Tabler for icons).
 
+## Reading it with no numerics background
+
+The walkthrough opens with a **Start here** card that describes the physical machine being simulated — a pipe packed with pellets that catch CO₂ out of a flue gas — states the five decisions in plain English, and carries a **jargon decoder** covering every term that appears later (PDE, flux, source, stencil, stiff, residual, Jacobian, isotherm, and the Greek letters). Beyond that, each step opens with a *where we are / why this step exists* line, and every equation carries an **in plain words** panel underneath that says the same thing as a sentence. The technical captions are still there; none of them is load-bearing for the story.
+
 ## The seven steps
 
 1. **Where the numbers live** — cell averages, the box balance, and why it needs face values nobody stores. Includes the model's actual initial condition and all six discretized balance equations (component mass, pressure, solid loading ×2, bed energy, wall energy) in the paper's own box-indexed notation.
