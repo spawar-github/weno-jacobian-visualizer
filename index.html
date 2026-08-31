@@ -107,6 +107,30 @@
   .foot{margin-top:44px;border-top:1px solid var(--bd);padding-top:18px;font-size:13px;
     color:var(--tx2);line-height:1.65;}
   .navbtns{display:flex;justify-content:space-between;gap:10px;margin-top:22px;}
+  /* plain-language layer, for readers with no numerics background */
+  .plain{background:var(--surface-2);border:1px solid var(--bd);border-left:3px solid var(--good);
+    border-radius:0 var(--r-s) var(--r-s) 0;padding:11px 14px;margin:10px 0 18px;
+    font-size:13.5px;line-height:1.65;color:var(--tx);}
+  .plain .lbl{font-size:10.5px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--good);display:block;margin-bottom:3px;}
+  .plain p{margin:8px 0;}
+  .plain p:first-of-type{margin-top:0;}
+  .plain p:last-child{margin-bottom:0;}
+  .story{background:var(--surface-2);border:1px dashed var(--bd2);border-radius:var(--r-m);
+    padding:11px 14px;margin:0 0 14px;font-size:13.5px;line-height:1.65;color:var(--tx2);}
+  .story b{color:var(--tx);font-weight:600;}
+  details.gloss{margin:14px 0 0;border:1px solid var(--bd);border-radius:var(--r-m);
+    background:var(--surface-2);padding:0;}
+  details.gloss>summary{cursor:pointer;padding:11px 15px;font-size:13.5px;font-weight:550;
+    list-style:none;display:flex;align-items:center;gap:8px;}
+  details.gloss>summary::-webkit-details-marker{display:none;}
+  details.gloss>summary::before{content:"+";font-family:var(--mono);color:var(--accent);font-weight:700;}
+  details.gloss[open]>summary::before{content:"\2212";}
+  details.gloss>div{padding:0 15px 6px;}
+  details.gloss table{margin-top:0;}
+  ol.chain{font-size:14.5px;line-height:1.7;color:var(--tx);margin:10px 0 0;padding-left:22px;}
+  ol.chain li{margin:9px 0;}
+  ol.chain b{font-weight:600;}
 </style>
 </head>
 <body>
@@ -121,6 +145,54 @@
 <p class="lede">Open the source paper and you meet six coupled equations, an isotherm, and a page of Greek symbols. It looks like one indivisible wall of algebra. It isn't. It's five ordinary decisions stacked on top of each other, and each one exists only to fix a problem created by the one before it.</p>
 <p class="lede">Walk through them in order, and WENO, the Jacobian and the implicit solver stop being three intimidating terms — they become one chain of consequences you can follow.</p>
 
+<div class="card" style="margin-top:22px;">
+  <h2 class="st">Start here: what is actually being simulated?</h2>
+  <p class="stsub">no background assumed</p>
+  <div class="prose">
+    <p>Picture a steel pipe, about 30&nbsp;cm across and a metre long, packed full of tiny solid pellets — like a tube crammed with cat litter. The pellets are a mineral called zeolite, and CO₂ sticks to their surfaces while nitrogen mostly doesn't. Blow a power-station exhaust gas (mostly nitrogen, about 15&nbsp;% CO₂) in at one end, and for a while what comes out the far end is clean nitrogen: the CO₂ has been caught on the way through. Eventually the pellets fill up and CO₂ starts coming out too. That moment is called <b>breakthrough</b>, and knowing when it happens is the whole point of the exercise.</p>
+    <p>Two extra complications make this harder than a sponge soaking up water. First, when CO₂ sticks to a pellet it <b>releases heat</b> — so the pipe warms up as it works, and warm pellets hold less CO₂. Second, gas only flows if there is a <b>pressure difference</b>, and pressure changes as gas disappears out of the stream into the solid. So four things — how much CO₂ is in the gas, how much is stuck to the solid, how hot it is, and what the pressure is — all change each other, everywhere, at once.</p>
+    <p>An engineer wants to predict all of that before building anything: when does breakthrough happen, how hot does the bed get, how big must the pipe be. There's no formula for it. So you build a simulation — and the five decisions this walkthrough goes through are exactly what that costs.</p>
+  </div>
+  <div class="plain">
+    <span class="lbl">The five decisions, in plain words</span>
+    <ol class="chain">
+      <li><b>Chop the pipe into slices</b> and track one number per slice. A computer can't hold infinitely many points, so this is forced. <span style="color:var(--tx2);">→ step 1</span></li>
+      <li><b>Guess what's happening at the seams between slices</b>, since gas crosses there and you only stored slice averages. Guessing badly produces impossible answers like "negative CO₂". The clever guessing rule is called <b>WENO</b>. <span style="color:var(--tx2);">→ step 2</span></li>
+      <li><b>Notice you can't just tick forward in tiny time steps.</b> Pressure settles in under a millisecond while the CO₂ front takes an hour to cross — a naive method has to tick at the fast thing's pace, which would take forever. Problems like that are called <b>stiff</b>. <span style="color:var(--tx2);">→ step 3</span></li>
+      <li><b>Take big time steps instead — but that turns every step into a puzzle</b> that has to be solved by guessing and correcting rather than simply computed. The guess-and-correct routine is <b>Newton's method</b>. <span style="color:var(--tx2);">→ step 4</span></li>
+      <li><b>Each correction needs a big table of "who affects whom".</b> It would be enormous, except almost every entry is zero, because a slice can only feel its immediate neighbours. That table is the <b>Jacobian</b>, and keeping it nearly empty is what makes the whole thing affordable. <span style="color:var(--tx2);">→ step 5</span></li>
+    </ol>
+    <p style="margin-top:12px;">Steps 6 and 7 then run the finished machine and trace one single time step, operation by operation, so you can see all five working at once.</p>
+  </div>
+  <details class="gloss">
+    <summary>Jargon decoder — open this whenever a word stops you</summary>
+    <div>
+    <table>
+      <tr><th>Word</th><th>What it means here</th></tr>
+      <tr><td><b>PDE</b></td><td>A rule about how something changes over both space and time — "the CO₂ here goes up if more arrives from the left than leaves to the right". Fine to write down; usually impossible to solve with a formula.</td></tr>
+      <tr><td><b>ODE</b></td><td>The easier cousin: a rule about change over time only. Once the pipe is chopped into slices, each slice has just a rate of change, so the PDE becomes a big pile of ODEs. That's progress, because computers know how to handle those.</td></tr>
+      <tr><td><b>Cell / box / slice</b></td><td>One of the N chunks you cut the pipe into. "Cell average" = the single number you keep for that chunk.</td></tr>
+      <tr><td><b>Face</b></td><td>The seam between two neighbouring slices. Stuff flows through faces; nothing is stored there.</td></tr>
+      <tr><td><b>Flux</b></td><td>Flow through a face. "Flux divergence" just means <em>in minus out</em>.</td></tr>
+      <tr><td><b>Source</b></td><td>Something happening <em>inside</em> a slice with no flow involved — CO₂ sticking to pellets, heat being released.</td></tr>
+      <tr><td><b>Stencil</b></td><td>The short list of neighbouring slices a guess is built from. Two slices, three slices — that's a stencil.</td></tr>
+      <tr><td><b>WENO</b></td><td>Weighted Essentially Non-Oscillatory. A recipe for guessing face values that automatically trusts whichever nearby slices look calmest, so sharp fronts don't turn into wobbles.</td></tr>
+      <tr><td><b>Stiff</b></td><td>The problem contains both very fast and very slow processes. It's the reason simple time-stepping is hopeless here.</td></tr>
+      <tr><td><b>Explicit / implicit</b></td><td>Explicit = compute the next state directly from the current one (cheap per step, but the step must be tiny). Implicit = state a condition the next state must satisfy and then solve for it (costly per step, but the step can be huge).</td></tr>
+      <tr><td><b>Residual</b></td><td>A "how wrong is this guess" score, built so that it hits zero exactly when the guess is right.</td></tr>
+      <tr><td><b>Newton's method</b></td><td>Guess, measure the wrongness, use the slope to jump to a better guess, repeat. It typically doubles the number of correct digits each round.</td></tr>
+      <tr><td><b>Jacobian</b></td><td>The "who affects whom" table: for every unknown, how much does nudging it move every equation? Newton needs it to know which way to jump.</td></tr>
+      <tr><td><b>Banded / sparse</b></td><td>Almost all of that table is zeros, and the non-zeros hug a diagonal stripe. Storing and solving only the stripe is what makes big simulations possible.</td></tr>
+      <tr><td><b>Vector</b></td><td>Just a long list of numbers, held as one thing. Here: every slice's every quantity, stacked into one list.</td></tr>
+      <tr><td><b>Isotherm</b></td><td>The lab-measured curve saying how much CO₂ a pellet holds at a given pressure and temperature. It's a curve, not a straight line — which is exactly why guess-and-correct is needed.</td></tr>
+      <tr><td><b>Adsorption</b></td><td>Gas molecules sticking to a solid surface (not soaking into it — that would be <em>ab</em>sorption).</td></tr>
+      <tr><td><b>τ, Δτ, Z, ΔZ</b></td><td>τ is time and Z is distance along the pipe, both rescaled to run from 0 to 1 so the numbers stay tidy. Δ means "a small amount of": Δτ = one time step, ΔZ = one slice's width.</td></tr>
+      <tr><td><b>∂y/∂τ</b></td><td>"How fast y is changing right now." Every equation in this walkthrough has this shape: rate of change on the left, reasons on the right.</td></tr>
+    </table>
+    </div>
+  </details>
+</div>
+
 <nav class="nav" id="nav" role="tablist" aria-label="Walkthrough steps"></nav>
 
 <!-- ===================== STAGE 1 ===================== -->
@@ -128,6 +200,7 @@
   <div class="card">
     <h2 class="st">Where do the numbers actually live?</h2>
     <p class="stsub">Step 1 · discretisation</p>
+    <p class="story"><b>Where we are:</b> starting from scratch. Before anything can be calculated, we have to decide what the computer is even allowed to remember about the inside of the pipe.</p>
     <div class="prose">
       <p>The equation describes the gas at every one of the <em>infinitely many</em> points inside the column. No computer can hold infinitely many numbers. The finite volume method makes that trade honestly: chop the column into <b>N boxes</b> and keep just <b>one number per box</b> — the average of whatever is inside it.</p>
       <p>That's the whole idea. Drag the sliders below. The grey curve is reality; the blue bars are the computer's <em>entire</em> knowledge of it.</p>
@@ -158,6 +231,11 @@
       <p>A box works like a bank account. Its balance only changes for two reasons: money crossing the boundary — deposits and withdrawals through the two <b>faces</b> the box shares with its neighbours — or interest generated inside. Written out for box <i>j</i>, that's the generic shape (don't worry about the symbols yet — flux just means "flow through a face"):</p>
     </div>
     <div class="eqwrap">$$\frac{\partial u_j}{\partial \tau}=-\frac{F_{j+1/2}-F_{j-1/2}}{\Delta Z}\;+\;(\text{sources inside the box})$$</div>
+    <div class="plain">
+      <span class="lbl">In plain words</span>
+      <p>Reading left to right: <em>how fast the stuff in box j changes</em> equals <em>what flows in at the left seam minus what flows out at the right seam</em>, plus <em>whatever is created or consumed inside</em>. That is the bank statement. <code>F</code> is a flow through a seam, <code>ΔZ</code> is the box's width, and the <code>½</code> in <code>j+½</code> is just how you write "the seam between box j and box j+1" — a spot halfway between two box centres.</p>
+      <p>Every one of the six equations below is this same sentence, filled in for a different quantity. Nothing more complicated is happening; the symbols only look worse because real physics has more reasons for things to flow.</p>
+    </div>
     <canvas id="c-box" data-h="215"></canvas>
     <div class="key" style="margin:16px 0;">
       <span class="lbl">A rule you can apply by eye</span>
@@ -171,22 +249,27 @@
 
     <p class="prose" style="font-size:13px;color:var(--tx3);margin:18px 0 4px;letter-spacing:.02em;text-transform:uppercase;font-weight:500;">eq 20 · component mass balance — solves for gas-phase CO₂ fraction y</p>
     <div class="eqwrap">$$\frac{\partial \textcolor{#185FA5}{y_{i,j}}}{\partial \tau}=\underbrace{\frac{1}{Pe}\frac{\overline T_j}{\overline P_j}\frac{1}{\Delta Z}\!\left[\left(\frac{\overline P}{\overline T}\right)_{\!j+0.5}\!\!\frac{\textcolor{#185FA5}{y_{i,j+1}}-\textcolor{#185FA5}{y_{i,j}}}{\Delta Z}-\left(\frac{\overline P}{\overline T}\right)_{\!j-0.5}\!\!\frac{\textcolor{#185FA5}{y_{i,j}}-\textcolor{#185FA5}{y_{i,j-1}}}{\Delta Z}\right]-\frac{\overline T_j}{\overline P_j}\frac{1}{\Delta Z}\!\left[\left(\textcolor{#185FA5}{y_i}\frac{\overline P}{\overline T}\overline v\right)_{\!j+0.5}\!\!-\left(\textcolor{#185FA5}{y_i}\frac{\overline P}{\overline T}\overline v\right)_{\!j-0.5}\right]}_{\textcolor{#B4530A}{\text{flux divergence}}}\;\underbrace{-\psi\frac{\overline T_j}{\overline P_j}\frac{\partial x_{i,j}}{\partial\tau}-\frac{\textcolor{#185FA5}{y_{i,j}}}{\overline P_j}\frac{\partial \overline P_j}{\partial\tau}+\frac{\textcolor{#185FA5}{y_{i,j}}}{\overline T_j}\frac{\partial \overline T_j}{\partial\tau}}_{\textcolor{#5B4BC4}{\text{source}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> The CO₂ in this box changes for four reasons: it <b>spreads</b> into calmer neighbours (first bracket), it gets <b>carried</b> along by the flowing gas (second bracket), some of it <b>sticks to the pellets</b> and leaves the gas entirely, and finally — because we track a <em>percentage</em> rather than an amount — the percentage shifts on its own when pressure or temperature changes, even with nothing flowing at all. That last one is bookkeeping, not physics.</div>
     <p class="prose">The first bracket is dispersion, the second is convection — both live entirely at <code>j±0.5</code>, so both are flux. The source is CO₂ actually leaving the gas for the solid (<code>x<sub>i</sub></code>, a different field, left uncoloured), plus two bookkeeping terms that exist only because <b>y</b> is a mole <em>fraction</em>: a change in pressure or temperature dilutes or concentrates it with no flow at all.</p>
 
     <p class="prose" style="font-size:13px;color:var(--tx3);margin:18px 0 4px;letter-spacing:.02em;text-transform:uppercase;font-weight:500;">eq 21 · total mass balance — solves for pressure P</p>
     <div class="eqwrap">$$\frac{\partial \textcolor{#185FA5}{\overline P_j}}{\partial \tau}=\underbrace{-\frac{\overline T_j}{\Delta Z}\!\left[\left(\frac{\textcolor{#185FA5}{\overline P}}{\overline T}\overline v\right)_{\!j+0.5}\!\!-\left(\frac{\textcolor{#185FA5}{\overline P}}{\overline T}\overline v\right)_{\!j-0.5}\right]}_{\textcolor{#B4530A}{\text{flux divergence}}}\;\underbrace{-\,\psi\,\overline T_j\!\sum_{i=1}^{n_{\text{comp}}}\frac{\partial x_{i,j}}{\partial\tau}+\frac{\textcolor{#185FA5}{\overline P_j}}{\overline T_j}\frac{\partial \overline T_j}{\partial\tau}}_{\textcolor{#5B4BC4}{\text{source}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> Pressure in this box changes if more gas is carried in than out, and it drops when gas vanishes out of the stream onto the pellets. Squeeze a balloon and the pressure rises; let gas escape and it falls — this is the same statement, per slice.</div>
     <p class="prose">Pressure has exactly one flux term — the Darcy velocity carrying mass through the face — and a source built from how fast every species is adsorbing, plus the same temperature bookkeeping term seen above.</p>
 
     <p class="prose" style="font-size:13px;color:var(--tx3);margin:18px 0 4px;letter-spacing:.02em;text-transform:uppercase;font-weight:500;">eq 22 · solid phase balance — solves for solid loading x (one copy per species)</p>
     <div class="eqwrap">$$\frac{\partial \textcolor{#185FA5}{x_{i,j}}}{\partial \tau}=\underbrace{\alpha_i\!\left(x^{*}_{i,j}-\textcolor{#185FA5}{x_{i,j}}\right)}_{\textcolor{#5B4BC4}{\text{source — no flux term exists}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> This one is short because pellets don't move. The amount of CO₂ held by the solid in this box just creeps toward whatever the lab-measured curve (<code>x*</code>) says it should hold at the local pressure and temperature — fast at first, slower as it gets close, like a cup of tea cooling toward room temperature. Notice there are no seams in it at all.</div>
     <p class="prose">Apply the rule and it tells you something real: there is no <code>j±0.5</code> anywhere, because the solid doesn't flow from box to box — a particle's loading only relaxes toward the local equilibrium <code>x*</code> the isotherm predicts. A field with no transport term at all is still one of the six unknowns; it just has a trivial answer to "where do the numbers live."</p>
 
     <p class="prose" style="font-size:13px;color:var(--tx3);margin:18px 0 4px;letter-spacing:.02em;text-transform:uppercase;font-weight:500;">eq 23 · column energy balance — solves for bed temperature T</p>
     <div class="eqwrap">$$\frac{\partial \textcolor{#185FA5}{\overline T_j}}{\partial \tau}=\underbrace{\Omega_{1,j}\frac{1}{\Delta Z}\!\left(\frac{\textcolor{#185FA5}{\overline T_{j+1}}-\textcolor{#185FA5}{\overline T_j}}{\Delta Z}-\frac{\textcolor{#185FA5}{\overline T_j}-\textcolor{#185FA5}{\overline T_{j-1}}}{\Delta Z}\right)-\Omega_{2,j}\frac{1}{\Delta Z}\!\left[(\overline v\overline P)_{j+0.5}-(\overline v\overline P)_{j-0.5}\right]}_{\textcolor{#B4530A}{\text{flux divergence}}}\;\underbrace{-\Omega_{3,j}\textcolor{#185FA5}{\overline T_j}\!\sum_{i=1}^{n_{\text{comp}}}\frac{\partial x_{i,j}}{\partial\tau}+\sum_{i=1}^{n_{\text{comp}}}\!\left(\sigma_{i,j}\frac{\partial x_{i,j}}{\partial\tau}\right)-\Omega_{4,j}(\textcolor{#185FA5}{\overline T_j}-\overline T_{w,j})-\Omega_{2,j}\frac{\partial \overline P_j}{\partial\tau}}_{\textcolor{#5B4BC4}{\text{source}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> The temperature of this box changes because heat <b>leaks</b> to the neighbouring slices, because flowing gas <b>carries</b> heat with it, because CO₂ sticking to the pellets <b>releases</b> heat, and because some heat <b>escapes into the steel wall</b>. This is the equation that makes the pipe warm up as it works — and warm pellets hold less CO₂, which is why the answer isn't as simple as a sponge filling up.</div>
     <p class="prose">Conduction and convection are flux, exactly as before. Everything else is source — and this is where the two-way thermal coupling lives: <code>σ<sub>i</sub>·∂x<sub>i</sub>/∂τ</code> is heat released as CO₂ adsorbs, and <code>Ω<sub>4</sub>(T−T<sub>w</sub>)</code> is heat leaving for the wall. This is the term that eventually produces the slower thermal front trailing behind the concentration front.</p>
 
     <p class="prose" style="font-size:13px;color:var(--tx3);margin:18px 0 4px;letter-spacing:.02em;text-transform:uppercase;font-weight:500;">eq 24 · wall energy balance — solves for wall temperature T<sub>w</sub></p>
     <div class="eqwrap">$$\frac{\partial \textcolor{#185FA5}{\overline T_{w,j}}}{\partial \tau}=\underbrace{\Pi_1\frac{1}{\Delta Z}\!\left(\frac{\textcolor{#185FA5}{\overline T_{w,j+1}}-\textcolor{#185FA5}{\overline T_{w,j}}}{\Delta Z}-\frac{\textcolor{#185FA5}{\overline T_{w,j}}-\textcolor{#185FA5}{\overline T_{w,j-1}}}{\Delta Z}\right)}_{\textcolor{#B4530A}{\text{flux divergence}}}\;\underbrace{+\,\Pi_2(\overline T_j-\textcolor{#185FA5}{\overline T_{w,j}})-\Pi_3(\textcolor{#185FA5}{\overline T_{w,j}}-\overline T_{\text{a}})}_{\textcolor{#5B4BC4}{\text{source}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> The steel wall gets its own equation because steel conducts heat well and stores a lot of it. Its temperature changes because heat spreads along the pipe, because it picks up heat from the packed bed inside, and because it loses heat to the room outside. This is the reason you could, in principle, feel the front moving by touching the outside of the pipe.</div>
     <p class="prose">Only conduction along the wall is flux. The source is the wall picking up heat from the bed and losing it to the ambient — the two couplings that let a hot front inside the column eventually show up as a temperature you could measure on the outside.</p>
 
     <div class="key">
@@ -202,6 +285,7 @@
   <div class="card">
     <h2 class="st">What value sits at the face?</h2>
     <p class="stsub">Step 2 · reconstruction</p>
+    <p class="story"><b>Where we are:</b> the pipe is chopped into boxes and each box keeps one number. But every equation needs to know what's happening <em>at the seams</em>, and nothing is stored there. So we have to invent those seam values — and the way we invent them decides whether the simulation gives sensible answers or nonsense.</p>
     <div class="prose">
       <p>You need a number at the wall between box <i>j</i> and box <i>j+1</i>, but all you have are box averages. So you estimate — the only question is <em>from which neighbours</em>. There are two natural guesses (the paper's eq 30):</p>
       <p><b>The centred guess</b> — <code>½(u_j + u_{j+1})</code>. Split the difference between the two boxes touching the wall. Very accurate when things change gently.<br>
@@ -224,6 +308,11 @@
       <p>Fronts move, so you can never hard-code which guess to trust where. WENO's move: <b>let the data itself decide, at every wall, at every moment</b>. Each guess gets scored by how bumpy its own patch of data looks — the bumpier witness gets the quieter voice. Here is that scoring (the paper's eq 30), with the same colouring rule as step 1:</p>
     </div>
     <div class="eqwrap">$$\alpha_{0}=\frac{2/3}{\underbrace{(\textcolor{#185FA5}{u_{j+1}}-\textcolor{#185FA5}{u_j}+\delta)^4}_{\textcolor{#378ADD}{\text{centred stencil's jump}}}},\qquad \alpha_{1}=\frac{1/3}{\underbrace{(\textcolor{#185FA5}{u_j}-\textcolor{#185FA5}{u_{j-1}}+\delta)^4}_{\textcolor{#5B4BC4}{\text{upwind stencil's jump}}}},\qquad w_k=\frac{\alpha_k}{\alpha_0+\alpha_1}$$</div>
+    <div class="plain">
+      <span class="lbl">In plain words</span>
+      <p>Ignore the Greek. Each of the two guesses is asked one question: <em>how big a step is there in the data you're built from?</em> That step size goes on the bottom of a fraction, so a guess looking at calm data gets a big score and a guess straddling a cliff gets a tiny one. Then the two scores are divided by their total, which turns them into shares — <code>w₀</code> and <code>w₁</code>, adding up to 1. Those shares are how much each guess gets to vote.</p>
+      <p>It's the way you'd weigh two witnesses: whoever had the clearer view gets believed more.</p>
+    </div>
     <div class="key" style="margin:14px 0;">
       <span class="lbl">The rule hiding in the algebra</span>
       Each guess's jump gets raised to the <b>fourth power</b> and put in a denominator. Small jump → huge weight. Big jump → the fourth power explodes, and that guess's say in the answer collapses toward zero almost instantly. There is no threshold, no if-statement, no "shock detector" — the arithmetic alone does the deciding.
@@ -232,6 +321,7 @@
       <p>Where everything is smooth both jumps are similar, the weights relax to their default 2/3 and 1/3, and you recover a high-order blend for free — no tuning, no flags, no "detect the shock" logic. That blend is the paper's eq 31, the actual face value used in the simulation:</p>
     </div>
     <div class="eqwrap">$$\textcolor{#185FA5}{u_{j+1/2}}=\underbrace{w_0\left(\tfrac12\textcolor{#185FA5}{u_j}+\tfrac12\textcolor{#185FA5}{u_{j+1}}\right)}_{\textcolor{#378ADD}{\text{centred stencil, weighted}}}+\underbrace{w_1\left(\tfrac32\textcolor{#185FA5}{u_j}-\tfrac12\textcolor{#185FA5}{u_{j-1}}\right)}_{\textcolor{#5B4BC4}{\text{upwind stencil, weighted}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> The seam value is just the two guesses mixed in proportion to the votes they earned. Where the data is calm the mix is close to two-thirds / one-third, which happens to be the most accurate blend possible. Where there's a cliff, the guess that reads across the cliff has its vote crushed to near nothing and the surviving guess carries the answer alone. Same formula both times — the weights do all the adapting.</div>
     <div class="legend" style="margin:0 0 6px;">
       <span><b style="color:var(--accent);">coloured symbol</b> — the cell averages you actually have, wherever they appear</span>
       <span><i style="border-top-color:var(--accent-2);"></i>the centred stencil's contribution to the blend</span>
@@ -254,6 +344,7 @@
       <p>At the inlet, <b>no stencil is involved</b>. The face value is stated directly, blending the known feed with the first box's own composition by how strongly convection dominates diffusion right at the boundary:</p>
     </div>
     <div class="eqwrap">$$\textcolor{#185FA5}{y_{0.5}}=\frac{\textcolor{#185FA5}{y_1}+y_{\text{feed}}\cdot\kappa}{1+\kappa},\qquad \kappa=\underbrace{\overline v\,Pe\,\frac{\Delta Z}{2}}_{\textcolor{#B4530A}{\text{convection strength at the inlet}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> At the very first seam there are no neighbours to guess from, so we state the answer from physics instead: it's a blend of the gas being fed in and the gas already in the first box. <code>κ</code> is a single number measuring how forcefully the feed is being pushed in compared with how much it spreads on its own.</div>
     <div class="prose">
       <p>Fast flow, weak dispersion — <code>κ</code> is large and the face collapses to the feed value itself, exactly as a real inlet should behave. Slow flow, strong dispersion — <code>κ</code> is small and the face leans toward whatever the first box already contains. Either way, the value comes from physics stated at the boundary, not from neighbouring boxes. The outlet is simpler still: the column is open, so composition and temperature just take the last box's own value, and only the pressure is pinned to the reference:</p>
     </div>
@@ -262,6 +353,7 @@
       <p>But go one box further in from the inlet, to box 2. Its <em>upwind-biased</em> stencil reaches back to "box 0" for a value — and box 0 doesn't exist, not even as a boundary condition; the boundary condition only told you the <em>face</em> value at 0.5, not a box centred at 0. The paper's fix (eq 32) invents that missing box by assuming the known face sits exactly halfway between it and box 1, then solving for what it must be:</p>
     </div>
     <div class="eqwrap">$$\underbrace{\textcolor{#185FA5}{f_0}}_{\textcolor{#B4530A}{\text{fictitious — invented so WENO has a neighbour}}}=2\underbrace{f_{0.5}}_{\textcolor{#5B4BC4}{\text{already known, from the inlet condition above}}}-\;\textcolor{#185FA5}{f_1}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> We invent an imaginary box just off the end of the pipe, and we choose its value so that the average of it and box 1 comes out to the seam value we already know. That's the whole trick: a fake number chosen to make one true statement come out right, so the ordinary WENO formula can run near the edge without a special case.</div>
     <div class="legend" style="margin:0 0 4px;">
       <span><b style="color:var(--accent);">coloured symbol</b> — a real box value, wherever it appears (fictitious or not)</span>
       <span><i style="border-top-color:var(--warm);"></i>the boundary physics — no neighbours needed</span>
@@ -306,10 +398,12 @@
   <div class="card">
     <h2 class="st">Now you have an ODE system — why can't you just step forward?</h2>
     <p class="stsub">Step 3 · stiffness</p>
+    <p class="story"><b>Where we are:</b> space is handled. Every box knows how fast each of its quantities is changing right now. All that's left is time: take the current state, advance it a little, repeat. That sounds like the easy part. It is by far the hardest.</p>
     <div class="prose">
       <p>Every box now has a rate of change you can compute. Stack them all into one long vector — 6 fields × N boxes — and the PDE has become a plain system of ODEs:</p>
     </div>
     <div class="eqwrap">$$\frac{d\textcolor{#185FA5}{\mathbf u}}{d\tau}=\underbrace{\mathbf F(\textcolor{#185FA5}{\mathbf u})}_{\textcolor{#B4530A}{\text{every flux + source term from step 1, for every field and box, packed into one function}}},\qquad \textcolor{#185FA5}{\mathbf u}\in\mathbb R^{M},\quad M=6N$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> <code>u</code> is one long list holding the entire state of the pipe: six quantities for each of N boxes, so M = 6N numbers in total. <code>F</code> is a single machine that takes that list and returns how fast every entry is changing. From here on, the physics is behind us — the rest of the walkthrough is about advancing this one list through time.</div>
     <div class="legend" style="margin:0 0 10px;">
       <span><b style="color:var(--accent);">u</b> — the same state you met in step 1, now stacked into one vector of length M</span>
     </div>
@@ -346,6 +440,11 @@
       <p>Applying explicit and implicit Euler to this one line produces two update rules with the same shape — a <b>multiplier</b> times last step's value. Everything about the difference between them is in that multiplier:</p>
     </div>
     <div class="eqwrap">$$y^{n+1}=\underbrace{(1-\lambda\Delta\tau)}_{\textcolor{#C0392B}{\text{amplification factor — explicit}}}y^{n}\qquad\qquad y^{n+1}=\underbrace{\frac{1}{1+\lambda\Delta\tau}}_{\textcolor{#185FA5}{\text{amplification factor — implicit}}}y^{n}$$</div>
+    <div class="plain">
+      <span class="lbl">In plain words</span>
+      <p>Both methods do the same thing each step: multiply the current answer by one number. The true answer shrinks smoothly toward zero, so a sensible method's multiplier has to be a fraction between 0 and 1.</p>
+      <p>The explicit method's multiplier is <code>1 − (step size × decay rate)</code>. Take too big a step and that goes negative and then below −1, so the answer flips sign and doubles every step — it explodes. The implicit method's multiplier is <code>1 ÷ (1 + step size × decay rate)</code>, which can never leave the range 0 to 1, however big the step. That single difference is the entire reason for everything in steps 4 and 5.</p>
+    </div>
     <div class="key" style="margin:14px 0;">
       <span class="lbl">The rule hiding in the algebra</span>
       Each step just multiplies the answer by that bracketed number. A method survives only if that multiplier stays between −1 and 1. The explicit multiplier <code>1−λΔτ</code> falls below −1 the moment <code>λΔτ</code> passes 2 — that's the cliff the slider is about to hit. The implicit multiplier <code>1/(1+λΔτ)</code> is always between 0 and 1, <em>no matter how big the step</em>. There is no cliff.
@@ -374,20 +473,24 @@
   <div class="card">
     <h2 class="st">Implicit means you have to solve, not evaluate</h2>
     <p class="stsub">Step 4 · Newton</p>
+    <p class="story"><b>Where we are:</b> tiny time steps are unaffordable, so we need a method that survives big ones. The one that does asks an awkward question — <em>what state, one step from now, is consistent with its own rate of change?</em> — and that question can't be answered by simple arithmetic. It has to be hunted down.</p>
     <div class="prose">
       <p>The fix for stiffness is to evaluate the rate at the <b>new</b> time rather than the old one. Colour marks the unknown wherever it appears — same rule as every equation so far:</p>
     </div>
     <div class="eqwrap">$$\textcolor{#185FA5}{\mathbf u^{n+1}}=\mathbf u^{n}+\Delta\tau\,\underbrace{\mathbf F(\textcolor{#185FA5}{\mathbf u^{n+1}})}_{\textcolor{#B4530A}{\text{the unknown, buried inside a nonlinear function}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> Read it as a demand rather than a recipe: "the new state equals the old state plus a step's worth of the rate <em>at the new state</em>." The thing we're trying to find appears in the description of itself. That's not a mistake — it's what buys the huge stable time steps from the last card — but it means we can't just work the answer out. We have to search for it.</div>
     <div class="prose">
       <p>Look where the coloured symbol sits: on <em>both</em> sides, and on the right it's buried deep inside <b>F</b> — inside every nonlinear formula of the model. No amount of algebra can dig it out. You cannot <em>compute</em> the answer; you can only <b>hunt for it</b>: guess, measure how wrong you are, improve the guess, repeat.</p>
       <p>So give the wrongness a name. Define a residual <b>r</b> — a "how wrong is this guess" score that hits zero exactly when the guess is right:</p>
     </div>
     <div class="eqwrap">$$\mathbf r(\textcolor{#185FA5}{\mathbf u})=\textcolor{#185FA5}{\mathbf u}-\mathbf u^{n}-\Delta\tau\,\mathbf F(\textcolor{#185FA5}{\mathbf u})\;\underbrace{\overset{!}{=}\;\mathbf 0}_{\textcolor{#5B4BC4}{\text{true exactly when }\mathbf u\text{ solves the step}}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> <code>r</code> is a wrongness score. Feed it a candidate answer and it returns how badly that candidate breaks the demand above — zero means the candidate is exactly right. Turning "find the answer" into "drive this score to zero" is what makes the problem attackable, because now we can check any guess and tell whether we're getting warmer.</div>
     <div class="legend" style="margin:0 0 4px;">
       <span><b style="color:var(--accent);">coloured symbol</b> — the guess you're refining, wherever it appears</span>
     </div>
     <div class="prose">
-      <p>and hand it to Newton's method. Each iteration solves a <em>linear</em> system for a correction, applies it, and re-measures how wrong you still are. Step through it below — the bars are the residual norm on a log scale, so each one dropping is roughly a power of ten of error removed.</p>
+      <p>Newton's method is how you drive that score down, and the idea is one you already use. Adjusting a shower tap: you feel the temperature, judge which way and roughly how far to turn, turn, feel again. Newton does exactly this, except it works out "which way and how far" from the slopes of all the equations at once. Each round solves a much easier, straight-line version of the problem to get a correction, applies it, and re-measures.</p>
+      <p>Each iteration solves a <em>linear</em> system for a correction, applies it, and re-measures how wrong you still are. Step through it below — the bars are the residual norm on a log scale, so each one dropping is roughly a power of ten of error removed.</p>
     </div>
     <div class="bar">
       <button id="nwstep" class="primary"><i class="ti ti-arrow-right"></i>One Newton iteration</button>
@@ -416,10 +519,12 @@
   <div class="card">
     <h2 class="st">The matrix Newton needs — and why it's nearly empty</h2>
     <p class="stsub">Step 5 · the banded Jacobian</p>
+    <p class="story"><b>Where we are:</b> each time step is a guess-and-correct hunt, and each round of the hunt needs to know which way to move. With thousands of unknowns all nudging each other, that means a table of every possible influence. It sounds ruinously expensive — and it would be, if it weren't almost entirely zeros.</p>
     <div class="prose">
       <p>The linear system Newton solves each iteration is <b>J·Δu = −r</b>, where J holds one entry for every question of the form: <em>if I nudge unknown k, how much does residual i move?</em></p>
     </div>
     <div class="eqwrap">$$\mathbf J=\mathbf I-\Delta\tau\underbrace{\frac{\partial \mathbf F}{\partial \textcolor{#185FA5}{\mathbf u}}}_{\textcolor{#B4530A}{\text{how much every residual reacts to a nudge in every unknown}}},\qquad J_{ik}=\frac{\partial r_i}{\partial \textcolor{#185FA5}{u_k}}$$</div>
+    <div class="plain"><span class="lbl">In plain words</span> <b>J</b> is a table with one row per equation and one column per unknown. The entry where they cross answers a single question: <em>if I nudge this unknown a hair, how much does that equation's wrongness move?</em> Nothing subtler than that. Newton needs the whole table because nudging the temperature in one box changes the pressure, the flow, and the amount adsorbed — and it has to account for all of it at once.</div>
     <div class="legend" style="margin:0 0 4px;">
       <span><b style="color:var(--accent);">u<sub>k</sub></b> — the one unknown being nudged; <b style="color:var(--warm);">the bracket</b> — every residual's response to that nudge, all at once</span>
     </div>
@@ -457,11 +562,13 @@
       <tr><td>200 boxes</td><td class="num">1 200</td><td class="num">1 440 000</td><td class="num">30 000</td><td class="num">2.1 %</td></tr>
       <tr><td>2000 boxes</td><td class="num">12 000</td><td class="num">144 000 000</td><td class="num">300 000</td><td class="num">0.2 %</td></tr>
     </table>
+    <div class="plain"><span class="lbl">In plain words</span> Read the last column of that table as "how much of the giant table we actually have to keep". On a fine grid it's a fifth of one percent. The other 99.8&nbsp;% are zeros that would cost real memory and real time to store and grind through — and skipping them changes nothing about the answer, because they were never carrying any information.</div>
     <div class="prose">
       <p>Two savings fall out of this, and both are large. Factorising a dense matrix costs <b>O(M³)</b>; factorising a banded one costs <b>O(M·b²)</b>, which is linear in M. And building the matrix by finite differences would seem to need one extra evaluation of <b>F</b> per column — M of them. It doesn't:</p>
     </div>
     <canvas id="c-color" data-h="150"></canvas>
     <div class="prose">
+      <p>Building the table means nudging unknowns one at a time and watching what moves — and there are thousands of unknowns. But two unknowns at opposite ends of the pipe disturb completely separate equations, so they can be nudged <em>in the same experiment</em> and their effects told apart afterwards without ambiguity. Same colour above = nudged together.</p>
       <p>Two unknowns far enough apart touch <b>completely different rows</b> of the table, so they can be nudged in the <em>same</em> experiment and their effects read off separately — like interviewing witnesses in separate rooms at the same time. Columns sharing a colour above are probed together. That turns M experiments into just <b>25</b> — no matter how big N gets.</p>
     </div>
   </div>
@@ -473,6 +580,7 @@
   <div class="card">
     <h2 class="st">All five pieces, running together</h2>
     <p class="stsub">Step 6 · the real simulation</p>
+    <p class="story"><b>Where we are:</b> nothing new from here on — this is the five decisions assembled and switched on. Press Run and watch a real breakthrough curve appear.</p>
     <div class="prose">
       <p>This is the real thing — all six equations per box, the full isotherm, heat and pressure included — simulating CO₂ pushed into a column that starts full of nitrogen. Every piece you just built is on duty right now: boxes hold the numbers, WENO invents the wall values, Newton hunts down each implicit step, and the banded who-affects-whom table keeps every hunt cheap.</p>
     </div>
@@ -525,6 +633,7 @@
   <div class="card">
     <h2 class="st">Watch one real time step, from start to finish</h2>
     <p class="stsub">Step 7 · the map</p>
+    <p class="story"><b>Where we are:</b> the simulation you just ran took about sixteen thousand time steps. This is one of them, slowed right down. Two bits of vocabulary for the counter panel: an <b>LU solve</b> is the standard way of solving a set of linear equations (the "which way to jump" calculation), and a <b>line search</b> is Newton hedging its bet — if a full jump makes things worse, it takes half of it instead, then a quarter, until things improve.</p>
     <div class="prose">
       <p>This is not a picture of the algorithm — it <em>is</em> the algorithm, traced. Press play and a real implicit step runs on a 10-box grid, one operation at a time, lighting up each stage as it happens and showing you the actual number it produced. Click any box to jump straight to it.</p>
     </div>
@@ -581,6 +690,7 @@
     <p class="stsub">Step 7 · continued</p>
     <div class="prose">
       <p>Run it once at the medium step size and watch the <b>tight circuit</b> — evaluate F, form the residual, check, build J, solve, update, evaluate F again. That circuit is Newton, and it turns several times inside a <em>single</em> Δτ. Only when the residual finally drops below tolerance does the trace escape to <b>Accept</b> and time move forward at all. Then remember the full simulation in step 6 takes roughly sixteen thousand of these.</p>
+      <p>The two loops are worth naming. The <b>inner</b> loop is the guess-and-correct hunt inside one time step. The <b>outer</b> loop is time itself moving forward, one accepted step at a time. Nothing advances until the inner loop is satisfied.</p>
       <p>Now switch to <b>very large</b> Δτ and run it again. Newton never converges: the line search keeps halving λ, the residual refuses to fall, and the trace exits through the dashed <b>Reject</b> path instead — Δτ shrinks and the same instant of physical time is attempted again from the untouched u<sup>n</sup>. That branch is not a failure mode bolted on afterwards; it is why the Δτ readout in step 6 moves around on its own.</p>
       <p>Watch the counter panel as you go. Every Jacobian build quietly costs <b>25</b> extra evaluations of F — the coloured probes from step 5 — which is why the total climbs so much faster than the number of Newton iterations. That single number is the entire economic argument for the band: without it, each build would cost 60 probes on this toy grid, and 12 000 on the paper's.</p>
     </div>
